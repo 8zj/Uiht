@@ -2978,7 +2978,8 @@ do
 
     local WatermarkOuter = Library:Create('Frame', {
         BorderColor3 = Color3.new(0, 0, 0);
-        Position = UDim2.new(0, 100, 0, -25);
+        AnchorPoint = Vector2.new(0.5, 0);
+        Position = UDim2.new(0.5, 0, 0, 12);
         Size = UDim2.new(0, 213, 0, 20);
         ZIndex = 200;
         Visible = false;
@@ -3042,6 +3043,10 @@ do
 
     Library.Watermark = WatermarkOuter;
     Library.WatermarkText = WatermarkLabel;
+
+    -- Breathing room inside the pill so the text never touches the edge.
+    Library.WatermarkText.Position = UDim2.new(0, 9, 0, 0);
+    Library.WatermarkText.Size = UDim2.new(1, -18, 1, 0);
     Library:MakeDraggable(Library.Watermark);
 
 
@@ -3125,8 +3130,12 @@ function Library:SetWatermarkVisibility(Bool)
 end;
 
 function Library:SetWatermark(Text)
+    -- Most scripts call this every frame; skip the work when nothing changed.
+    if Library.WatermarkText.Text == Text and Library.WatermarkText.Font == Library.Font then
+        return;
+    end;
     local X, Y = Library:GetTextBounds(Text, Library.Font, 14);
-    Library.Watermark.Size = UDim2.new(0, X + 15, 0, (Y * 1.5) + 3);
+    Library.Watermark.Size = UDim2.new(0, math.max(X, 60) + 28, 0, math.max(Y, 14) + 10);
     Library:SetWatermarkVisibility(true)
 
     Library.WatermarkText.Text = Text;
