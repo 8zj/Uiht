@@ -29,17 +29,17 @@ local Library = {
 
     HudRegistry = {};
 
-    FontColor = Color3.fromRGB(232, 233, 240);
-    MainColor = Color3.fromRGB(23, 24, 30);
-    BackgroundColor = Color3.fromRGB(15, 16, 21);
-    AccentColor = Color3.fromRGB(124, 92, 255);
-    OutlineColor = Color3.fromRGB(46, 48, 60);
+    FontColor = Color3.fromRGB(203, 206, 213);
+    MainColor = Color3.fromRGB(21, 21, 24);
+    BackgroundColor = Color3.fromRGB(12, 12, 14);
+    AccentColor = Color3.fromRGB(186, 194, 208);
+    OutlineColor = Color3.fromRGB(40, 40, 46);
     RiskColor = Color3.fromRGB(255, 78, 96),
 
     Black = Color3.new(0, 0, 0);
     Font = Enum.Font.Gotham,
     TitleFont = Enum.Font.Gotham,
-    CornerRadius = 8,
+    CornerRadius = 0,
 
     OpenedFrames = {};
     DependencyBoxes = {};
@@ -63,11 +63,11 @@ end
 
 -- Flipped to a modern sans-serif instead of the old monospace `Code` font.
 -- Feel free to swap these for `Enum.Font.SourceSans`, `Enum.Font.BuilderSans` etc.
-Library.Font = SafeFont('GothamMedium', Enum.Font.Gotham);
-Library.TitleFont = SafeFont('GothamBold', Library.Font);
+Library.Font = SafeFont('Code', Enum.Font.Code);
+Library.TitleFont = SafeFont('Code', Library.Font);
 
-Library.SelectedFont = 'GothamMedium';
-Library.SelectedTitleFont = 'GothamBold';
+Library.SelectedFont = 'Code';
+Library.SelectedTitleFont = 'Code';
 Library.TitleInstances = {};
 
 -- Every font this library can render with. Filtered through pcall so an old
@@ -138,7 +138,7 @@ function Library:Round(Instance, Radius)
 
     if not Corner then
         Corner = Library:Create('UICorner', {
-            CornerRadius = UDim.new(0, Radius or Library.CornerRadius),
+            CornerRadius = UDim.new(0, math.min(Radius or Library.CornerRadius, Library.CornerRadius)),
         });
         Corner.Parent = Instance;
     end
@@ -2020,7 +2020,7 @@ do
         local ToggleOuter = Library:Create('Frame', {
             BackgroundColor3 = Color3.new(0, 0, 0);
             BorderColor3 = Color3.new(0, 0, 0);
-            Size = UDim2.new(0, 30, 0, 16);
+            Size = UDim2.new(0, 13, 0, 13);
             ZIndex = 5;
             Parent = Container;
         });
@@ -2051,6 +2051,10 @@ do
         });
 
         Library:Round(ToggleKnob, 6);
+
+        -- Flat checkbox: the box itself fills with the accent, so the sliding
+        -- knob of the old switch is not needed.
+        ToggleKnob.Visible = false;
 
         -- Accent halo around the switch once it is on.
         local ToggleStroke = Library:Create('UIStroke', {
@@ -2110,15 +2114,15 @@ do
             local Enabled = Toggle.Value;
 
             ToggleInner.BackgroundColor3 = Enabled and Library.AccentColor or Library.MainColor;
-            ToggleInner.BorderColor3 = Enabled and Library.AccentColorDark or Library.OutlineColor;
+            ToggleInner.BorderColor3 = Enabled and Library.AccentColor or Library.OutlineColor;
             ToggleKnob.BackgroundColor3 = Enabled and Color3.new(1, 1, 1) or Color3.fromRGB(150, 152, 165);
 
             TweenService:Create(ToggleStroke, TweenInfo.new(0.15), {
-                Transparency = Enabled and 0.35 or 1,
+                Transparency = 1,
             }):Play();
 
             Library.RegistryMap[ToggleInner].Properties.BackgroundColor3 = Enabled and 'AccentColor' or 'MainColor';
-            Library.RegistryMap[ToggleInner].Properties.BorderColor3 = Enabled and 'AccentColorDark' or 'OutlineColor';
+            Library.RegistryMap[ToggleInner].Properties.BorderColor3 = Enabled and 'AccentColor' or 'OutlineColor';
 
             -- Slide the knob across instead of just swapping colors.
             TweenService:Create(ToggleKnob, TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
@@ -2264,14 +2268,14 @@ do
         Library:Round(SliderKnob, 5);
 
         local FillGradient = Library:Create('UIGradient', {
-            Color = ColorSequence.new(Library.AccentColor, Library:GetLighterColor(Library.AccentColor));
+            Color = ColorSequence.new(Library.AccentColor, Library.AccentColor);
             Rotation = 0;
             Parent = Fill;
         });
 
         Library:AddToRegistry(FillGradient, {
             Color = function()
-                return ColorSequence.new(Library.AccentColor, Library:GetLighterColor(Library.AccentColor));
+                return ColorSequence.new(Library.AccentColor, Library.AccentColor);
             end
         });
 
@@ -3294,11 +3298,11 @@ function Library:CreateWindow(...)
 
     -- Soft top-to-bottom sheen so the window does not read as one flat slab.
     Library:Create('UIGradient', {
-        Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(198, 200, 212));
+        Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(238, 240, 244));
         Rotation = 90;
         Parent = Inner;
     });
-    Library:AddGlow(Inner, 0.5, 2);
+    Library:AddGlow(Inner, 0.85, 1);
 
     Library:AddToRegistry(Inner, {
         BackgroundColor3 = 'MainColor';
@@ -3341,13 +3345,13 @@ function Library:CreateWindow(...)
     });
 
     -- Accent hairline that fades out to the right, instead of a plain rule.
-    Library:AddToRegistry(HeaderLine, { BackgroundColor3 = 'AccentColor' });
+    Library:AddToRegistry(HeaderLine, { BackgroundColor3 = 'OutlineColor' });
 
-    HeaderLine.BackgroundColor3 = Library.AccentColor;
+    HeaderLine.BackgroundColor3 = Library.OutlineColor;
     Library.RegistryMap[HeaderLine].Properties.BackgroundColor3 = 'AccentColor';
 
     Library:Create('UIGradient', {
-        Color = ColorSequence.new(Library.AccentColor, Library.OutlineColor);
+        Color = ColorSequence.new(Library.OutlineColor, Library.OutlineColor);
         Rotation = 0;
         Parent = HeaderLine;
     });
@@ -3810,6 +3814,9 @@ function Library:CreateWindow(...)
             Library:AddToRegistry(Highlight, {
                 BackgroundColor3 = 'AccentColor';
             });
+
+            -- Flat header: no accent bar, just the title like a gamesense group.
+            Highlight.Visible = false;
 
             local GroupboxLabel = Library:CreateLabel({
                 Size = UDim2.new(1, 0, 0, 18);
