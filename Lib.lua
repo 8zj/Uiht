@@ -39,7 +39,7 @@ local Library = {
     Black = Color3.new(0, 0, 0);
     Font = Enum.Font.Gotham,
     TitleFont = Enum.Font.Gotham,
-    CornerRadius = 6,
+    CornerRadius = 8,
 
     OpenedFrames = {};
     DependencyBoxes = {};
@@ -450,6 +450,20 @@ end;
 function Library:GetLighterColor(Color)
     local H, S, V = Color3.toHSV(Color);
     return Color3.fromHSV(H, math.max(S - 0.1, 0), math.min(V + 0.3, 1));
+end;
+
+-- Blends two colors. Hover states use this so a control lifts toward the
+-- current theme accent instead of swapping to a hard-coded shade.
+function Library:GetMixedColor(From, To, Alpha)
+    local A = From or Library.MainColor;
+    local B = To or Library.AccentColor;
+    local T = math.clamp(Alpha or 0.15, 0, 1);
+
+    return Color3.new(
+        A.R + (B.R - A.R) * T,
+        A.G + (B.G - A.G) * T,
+        A.B + (B.B - A.B) * T
+    );
 end;
 
 Library.AccentColorDark = Library:GetDarkerColor(Library.AccentColor);
@@ -1785,6 +1799,17 @@ do
             BorderColor3 = 'OutlineColor';
         });
 
+        -- Thin hairline instead of the old 5px block, so dividers separate
+        -- sections without competing with the groupbox borders.
+        DividerOuter.BackgroundTransparency = 1;
+        DividerOuter.BorderSizePixel = 0;
+        DividerInner.BackgroundColor3 = Library.OutlineColor;
+        DividerInner.BorderSizePixel = 0;
+        DividerInner.Position = UDim2.new(0, 6, 0.5, 0);
+        DividerInner.Size = UDim2.new(1, -12, 0, 1);
+
+        Library.RegistryMap[DividerInner].Properties.BackgroundColor3 = 'OutlineColor';
+
         Groupbox:AddBlank(9);
         Groupbox:Resize();
     end
@@ -2027,6 +2052,17 @@ do
 
         Library:Round(ToggleKnob, 6);
 
+        -- Accent halo around the switch once it is on.
+        local ToggleStroke = Library:Create('UIStroke', {
+            Color = Library.AccentColor;
+            Thickness = 1;
+            Transparency = 1;
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+            Parent = ToggleOuter;
+        });
+
+        Library:AddToRegistry(ToggleStroke, { Color = 'AccentColor' });
+
         Library:AddToRegistry(ToggleInner, {
             BackgroundColor3 = 'MainColor';
             BorderColor3 = 'OutlineColor';
@@ -2076,6 +2112,10 @@ do
             ToggleInner.BackgroundColor3 = Enabled and Library.AccentColor or Library.MainColor;
             ToggleInner.BorderColor3 = Enabled and Library.AccentColorDark or Library.OutlineColor;
             ToggleKnob.BackgroundColor3 = Enabled and Color3.new(1, 1, 1) or Color3.fromRGB(150, 152, 165);
+
+            TweenService:Create(ToggleStroke, TweenInfo.new(0.15), {
+                Transparency = Enabled and 0.35 or 1,
+            }):Play();
 
             Library.RegistryMap[ToggleInner].Properties.BackgroundColor3 = Enabled and 'AccentColor' or 'MainColor';
             Library.RegistryMap[ToggleInner].Properties.BorderColor3 = Enabled and 'AccentColorDark' or 'OutlineColor';
@@ -2209,6 +2249,20 @@ do
         Library:Round(SliderInner, 7);
         Library:Round(Fill, 7);
 
+        -- Rounded handle at the end of the fill, so the slider reads as a
+        -- modern control instead of a bare progress bar.
+        local SliderKnob = Library:Create('Frame', {
+            AnchorPoint = Vector2.new(0.5, 0.5);
+            BackgroundColor3 = Color3.new(1, 1, 1);
+            BorderSizePixel = 0;
+            Position = UDim2.new(0, 5, 0.5, 0);
+            Size = UDim2.new(0, 10, 0, 10);
+            ZIndex = 9;
+            Parent = SliderInner;
+        });
+
+        Library:Round(SliderKnob, 5);
+
         local FillGradient = Library:Create('UIGradient', {
             Color = ColorSequence.new(Library.AccentColor, Library:GetLighterColor(Library.AccentColor));
             Rotation = 0;
@@ -2274,6 +2328,8 @@ do
 
             local X = math.ceil(Library:MapValue(Slider.Value, Slider.Min, Slider.Max, 0, Slider.MaxSize));
             Fill.Size = UDim2.new(0, X, 1, 0);
+
+            SliderKnob.Position = UDim2.new(0, math.clamp(X, 5, math.max(Slider.MaxSize - 5, 5)), 0.5, 0);
 
             HideBorderRight.Visible = not (X == Slider.MaxSize or X == 0);
         end;
@@ -3226,6 +3282,13 @@ function Library:CreateWindow(...)
     });
 
     Library:Round(Inner, 11);
+
+    -- Soft top-to-bottom sheen so the window does not read as one flat slab.
+    Library:Create('UIGradient', {
+        Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(198, 200, 212));
+        Rotation = 90;
+        Parent = Inner;
+    });
     Library:AddGlow(Inner, 0.5, 2);
 
     Library:AddToRegistry(Inner, {
@@ -3268,7 +3331,17 @@ function Library:CreateWindow(...)
         Parent = Inner;
     });
 
-    Library:AddToRegistry(HeaderLine, { BackgroundColor3 = 'OutlineColor' });
+    -- Accent hairline that fades out to the right, instead of a plain rule.
+    Library:AddToRegistry(HeaderLine, { BackgroundColor3 = 'AccentColor' });
+
+    HeaderLine.BackgroundColor3 = Library.AccentColor;
+    Library.RegistryMap[HeaderLine].Properties.BackgroundColor3 = 'AccentColor';
+
+    Library:Create('UIGradient', {
+        Color = ColorSequence.new(Library.AccentColor, Library.OutlineColor);
+        Rotation = 0;
+        Parent = HeaderLine;
+    });
 
     local CloseButton = Library:Create('Frame', {
         BackgroundColor3 = Library.MainColor;
@@ -3520,6 +3593,40 @@ function Library:CreateWindow(...)
 
         table.insert(Library.TitleInstances, TabButtonLabel);
 
+        local TabActive = false;
+
+        -- Inactive tabs glow faintly on hover; the active tab keeps its accent
+        -- fill, so hovering it changes nothing.
+        TabButton.MouseEnter:Connect(function()
+            if TabActive then
+                return;
+            end
+
+            TabButton.BackgroundColor3 = Library:GetMixedColor(Library.BackgroundColor, Library.AccentColor, 0.16);
+            TabButton.BorderColor3 = Library.AccentColorDark;
+            TabButtonLabel.TextColor3 = Library.FontColor;
+
+            Library.RegistryMap[TabButton].Properties.BackgroundColor3 = function()
+                return Library:GetMixedColor(Library.BackgroundColor, Library.AccentColor, 0.16);
+            end;
+            Library.RegistryMap[TabButton].Properties.BorderColor3 = 'AccentColorDark';
+            Library.RegistryMap[TabButtonLabel].Properties.TextColor3 = 'FontColor';
+        end);
+
+        TabButton.MouseLeave:Connect(function()
+            if TabActive then
+                return;
+            end
+
+            TabButton.BackgroundColor3 = Library.BackgroundColor;
+            TabButton.BorderColor3 = Library.OutlineColor;
+            TabButtonLabel.TextColor3 = Library.FontColor;
+
+            Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'BackgroundColor';
+            Library.RegistryMap[TabButton].Properties.BorderColor3 = 'OutlineColor';
+            Library.RegistryMap[TabButtonLabel].Properties.TextColor3 = 'FontColor';
+        end);
+
         -- Small accent underline that marks the active tab.
         local Blocker = Library:Create('Frame', {
             BackgroundColor3 = Library.AccentColor;
@@ -3600,19 +3707,23 @@ function Library:CreateWindow(...)
                 Tab:HideTab();
             end;
 
+            TabActive = true;
             Blocker.BackgroundTransparency = 0;
-            TabButton.BackgroundColor3 = Library.MainColor;
+            TabButton.BackgroundColor3 = Library:GetMixedColor(Library.MainColor, Library.AccentColor, 0.35);
             TabButton.BorderColor3 = Library.AccentColor;
-            TabButtonLabel.TextColor3 = Library.AccentColor;
+            TabButtonLabel.TextColor3 = Library.FontColor;
 
-            Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'MainColor';
+            Library.RegistryMap[TabButton].Properties.BackgroundColor3 = function()
+                return Library:GetMixedColor(Library.MainColor, Library.AccentColor, 0.35);
+            end;
             Library.RegistryMap[TabButton].Properties.BorderColor3 = 'AccentColor';
-            Library.RegistryMap[TabButtonLabel].Properties.TextColor3 = 'AccentColor';
+            Library.RegistryMap[TabButtonLabel].Properties.TextColor3 = 'FontColor';
 
             TabFrame.Visible = true;
         end;
 
         function Tab:HideTab()
+            TabActive = false;
             Blocker.BackgroundTransparency = 1;
             TabButton.BackgroundColor3 = Library.BackgroundColor;
             TabButton.BorderColor3 = Library.OutlineColor;
