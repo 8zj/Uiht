@@ -29,17 +29,17 @@ local Library = {
 
     HudRegistry = {};
 
-    FontColor = Color3.fromRGB(203, 206, 213);
-    MainColor = Color3.fromRGB(21, 21, 24);
+    FontColor = Color3.fromRGB(216, 219, 225);
+    MainColor = Color3.fromRGB(26, 26, 30);
     BackgroundColor = Color3.fromRGB(12, 12, 14);
-    AccentColor = Color3.fromRGB(186, 194, 208);
-    OutlineColor = Color3.fromRGB(40, 40, 46);
+    AccentColor = Color3.fromRGB(200, 208, 222);
+    OutlineColor = Color3.fromRGB(58, 58, 68);
     RiskColor = Color3.fromRGB(255, 78, 96),
 
     Black = Color3.new(0, 0, 0);
     Font = Enum.Font.Gotham,
     TitleFont = Enum.Font.Gotham,
-    CornerRadius = 0,
+    CornerRadius = 2,
 
     OpenedFrames = {};
     DependencyBoxes = {};
@@ -271,7 +271,7 @@ function Library:CreateLabel(Properties, IsHud)
         TextStrokeTransparency = 0;
     });
 
-    Library:ApplyTextStroke(_Instance);
+    _Instance.TextStrokeTransparency = 1; -- crisp text, no muddy 1px outline
 
     Library:AddToRegistry(_Instance, {
         TextColor3 = 'FontColor';
@@ -737,7 +737,7 @@ do
         Library:Create('UIGradient', {
             Color = ColorSequence.new({
                 ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(212, 212, 212))
+                ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1))
             });
             Rotation = 90;
             Parent = HueBoxInner;
@@ -1622,7 +1622,7 @@ do
             Library:Create('UIGradient', {
                 Color = ColorSequence.new({
                     ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(212, 212, 212))
+                    ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1))
                 });
                 Rotation = 90;
                 Parent = Inner;
@@ -1647,6 +1647,9 @@ do
                 { BackgroundColor3 = function() return Library:GetDarkerColor(Library.AccentColor) end },
                 { BackgroundColor3 = 'MainColor' }
             );
+
+            Label.TextSize = 13;
+            Outer.Size = UDim2.new(1, -4, 0, 24);
 
             return Outer, Inner, Label
         end
@@ -1876,7 +1879,7 @@ do
         Library:Create('UIGradient', {
             Color = ColorSequence.new({
                 ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(212, 212, 212))
+                ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1))
             });
             Rotation = 90;
             Parent = TextBoxInner;
@@ -2020,7 +2023,7 @@ do
         local ToggleOuter = Library:Create('Frame', {
             BackgroundColor3 = Color3.new(0, 0, 0);
             BorderColor3 = Color3.new(0, 0, 0);
-            Size = UDim2.new(0, 13, 0, 13);
+            Size = UDim2.new(0, 14, 0, 14);
             ZIndex = 5;
             Parent = Container;
         });
@@ -2167,7 +2170,7 @@ do
         end
 
         Toggle:Display();
-        Groupbox:AddBlank(Info.BlankSize or 5 + 2);
+        Groupbox:AddBlank(Info.BlankSize or 5 + 4);
         Groupbox:Resize();
 
         Toggle.TextLabel = ToggleLabel;
@@ -2253,6 +2256,9 @@ do
         Library:Round(SliderInner, 7);
         Library:Round(Fill, 7);
 
+        -- Tinted fill: light enough that the value text over it stays readable.
+        Fill.BackgroundTransparency = 0.45;
+
         -- Rounded handle at the end of the fill, so the slider reads as a
         -- modern control instead of a bare progress bar.
         local SliderKnob = Library:Create('Frame', {
@@ -2266,6 +2272,9 @@ do
         });
 
         Library:Round(SliderKnob, 5);
+
+        SliderKnob.Size = UDim2.new(0, 8, 0, 8);
+        SliderKnob.BackgroundColor3 = Color3.fromRGB(246, 247, 250);
 
         local FillGradient = Library:Create('UIGradient', {
             Color = ColorSequence.new(Library.AccentColor, Library.AccentColor);
@@ -2413,7 +2422,7 @@ do
             end
         end);
 
-        Groupbox:AddBlank(Info.BlankSize or 6);
+        Groupbox:AddBlank(Info.BlankSize or 8);
         Groupbox:Resize();
 
         Options[Idx] = Slider;
@@ -2503,7 +2512,7 @@ do
         Library:Create('UIGradient', {
             Color = ColorSequence.new({
                 ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(212, 212, 212))
+                ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1))
             });
             Rotation = 90;
             Parent = DropdownInner;
@@ -3325,7 +3334,7 @@ function Library:CreateWindow(...)
         Position = UDim2.new(0, 24, 0, 0);
         Size = UDim2.new(1, -60, 0, 25);
         Font = Library.TitleFont;
-        TextSize = 15;
+        TextSize = 14;
         Text = Config.Title or '';
         TextTruncate = Enum.TextTruncate.AtEnd;
         TextXAlignment = Enum.TextXAlignment.Left;
@@ -3822,7 +3831,7 @@ function Library:CreateWindow(...)
                 Size = UDim2.new(1, 0, 0, 18);
                 Position = UDim2.new(0, 4, 0, 4);
                 Font = Library.TitleFont;
-                TextSize = 15;
+                TextSize = 13;
                 Text = Info.Name;
                 TextXAlignment = Enum.TextXAlignment.Left;
                 ZIndex = 5;
@@ -4133,18 +4142,20 @@ function Library:CreateWindow(...)
                 -- TODO: add cursor fade?
                 local State = InputService.MouseIconEnabled;
 
-                local Cursor = Drawing.new('Triangle');
+                local Cursor = Drawing and Drawing.new('Triangle');
                 Cursor.Thickness = 1;
                 Cursor.Filled = true;
-                Cursor.Visible = true;
+                Cursor.Visible = false;
 
-                local CursorOutline = Drawing.new('Triangle');
+                local CursorOutline = Drawing and Drawing.new('Triangle');
                 CursorOutline.Thickness = 1;
                 CursorOutline.Filled = false;
                 CursorOutline.Color = Color3.new(0, 0, 0);
-                CursorOutline.Visible = true;
+                CursorOutline.Visible = false;
 
-                while Toggled and ScreenGui.Parent do
+                -- Native cursor only: the drawn triangle overlay looked cheap
+                -- and hid the real pointer. Never disable MouseIconEnabled.
+                while false do
                     InputService.MouseIconEnabled = false;
 
                     local mPos = InputService:GetMouseLocation();
@@ -4164,8 +4175,8 @@ function Library:CreateWindow(...)
 
                 InputService.MouseIconEnabled = State;
 
-                Cursor:Remove();
-                CursorOutline:Remove();
+                if Cursor then Cursor:Remove(); end;
+                if CursorOutline then CursorOutline:Remove(); end;
             end);
         end;
 
