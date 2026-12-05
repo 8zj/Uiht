@@ -66,6 +66,71 @@ end
 Library.Font = SafeFont('GothamMedium', Enum.Font.Gotham);
 Library.TitleFont = SafeFont('GothamBold', Library.Font);
 
+Library.SelectedFont = 'GothamMedium';
+Library.SelectedTitleFont = 'GothamBold';
+Library.TitleInstances = {};
+
+-- Every font this library can render with. Filtered through pcall so an old
+-- client that does not know a newer font simply does not list it.
+local FontCandidates = {
+    'Gotham', 'GothamMedium', 'GothamBold', 'GothamBlack',
+    'SourceSans', 'SourceSansBold', 'SourceSansLight', 'SourceSansItalic',
+    'BuilderSans', 'BuilderSansMedium', 'BuilderSansBold', 'BuilderSansExtraBold',
+    'Roboto', 'RobotoCondensed', 'RobotoMono', 'Ubuntu', 'Oswald', 'TitilliumWeb',
+    'JosefinSans', 'Nunito', 'Merriweather', 'PatrickHand', 'Sarpanch', 'Jura',
+    'Michroma', 'Cartoon', 'SciFi', 'Arcade', 'Fantasy', 'Antique', 'Code',
+    'Highway', 'Bodoni', 'Garamond', 'DenkOne', 'Fondamento', 'FredokaOne',
+    'GrenzeGotisch', 'IndieFlower', 'LuckiestGuy', 'PermanentMarker',
+    'SpecialElite', 'AmaticSC', 'Bangers', 'Creepster',
+    'Arial', 'ArialBold', 'Legacy',
+};
+
+Library.FontNames = {};
+
+for _, Name in next, FontCandidates do
+    local Success, Font = pcall(function()
+        return Enum.Font[Name];
+    end)
+
+    if Success and Font then
+        table.insert(Library.FontNames, Name);
+    end
+end
+
+table.sort(Library.FontNames);
+
+-- Applies a font to every piece of body text, live.
+function Library:SetFont(FontName)
+    local Font = SafeFont(FontName, Library.Font);
+
+    Library.Font = Font;
+    Library.SelectedFont = FontName;
+
+    local Titles = {};
+
+    for _, Label in next, Library.TitleInstances do
+        Titles[Label] = true;
+    end
+
+    for _, Object in next, ScreenGui:GetDescendants() do
+        if (Object:IsA('TextLabel') or Object:IsA('TextBox')) and not Titles[Object] then
+            Object.Font = Font;
+        end
+    end
+end
+
+-- Applies a font to titles only (window title, groupbox names, tab labels).
+function Library:SetTitleFont(FontName)
+    local Font = SafeFont(FontName, Library.TitleFont);
+
+    Library.TitleFont = Font;
+    Library.SelectedTitleFont = FontName;
+
+    for _, Object in next, Library.TitleInstances do
+        Object.Font = Font;
+    end
+end
+
 -- Rounds off an instance. Reused all over the UI so every control shares the
 -- same soft, modern silhouette instead of hard 90 degree corners.
 function Library:Round(Instance, Radius)
@@ -256,7 +321,7 @@ function Library:AddToolTip(InfoStr, HoverInstance)
         Visible = false,
     })
 
-    Library:Round(Tooltip, 5);
+    Library:Round(Tooltip, 7);
 
     local Label = Library:CreateLabel({
         Position = UDim2.fromOffset(3, 1),
@@ -304,11 +369,22 @@ function Library:AddToolTip(InfoStr, HoverInstance)
 end
 
 function Library:OnHighlight(HighlightInstance, Instance, Properties, PropertiesDefault)
+    -- Colors can be given as a theme key ('AccentColor'), a raw Color3, or a
+    -- function returning a Color3. The function form lets hover effects tint
+    -- from whatever the current theme accent is.
+    local function Resolve(Value)
+        if type(Value) == 'function' then
+            return Value();
+        end
+
+        return Library[Value] or Value;
+    end
+
     HighlightInstance.MouseEnter:Connect(function()
         local Reg = Library.RegistryMap[Instance];
 
         for Property, ColorIdx in next, Properties do
-            Instance[Property] = Library[ColorIdx] or ColorIdx;
+            Instance[Property] = Resolve(ColorIdx);
 
             if Reg and Reg.Properties[Property] then
                 Reg.Properties[Property] = ColorIdx;
@@ -320,7 +396,7 @@ function Library:OnHighlight(HighlightInstance, Instance, Properties, Properties
         local Reg = Library.RegistryMap[Instance];
 
         for Property, ColorIdx in next, PropertiesDefault do
-            Instance[Property] = Library[ColorIdx] or ColorIdx;
+            Instance[Property] = Resolve(ColorIdx);
 
             if Reg and Reg.Properties[Property] then
                 Reg.Properties[Property] = ColorIdx;
@@ -370,6 +446,12 @@ function Library:GetDarkerColor(Color)
     local H, S, V = Color3.toHSV(Color);
     return Color3.fromHSV(H, S, V / 1.5);
 end;
+
+function Library:GetLighterColor(Color)
+    local H, S, V = Color3.toHSV(Color);
+    return Color3.fromHSV(H, math.max(S - 0.1, 0), math.min(V + 0.3, 1));
+end;
+
 Library.AccentColorDark = Library:GetDarkerColor(Library.AccentColor);
 
 function Library:AddToRegistry(Instance, Properties, IsHud)
@@ -436,6 +518,8 @@ function Library:GiveSignal(Signal)
 end
 
 function Library:Unload()
+    Library.Unloaded = true;
+
     -- Unload all of the signals
     for Idx = #Library.Signals, 1, -1 do
         local Connection = table.remove(Library.Signals, Idx)
@@ -1497,7 +1581,7 @@ do
             local Outer = Library:Create('Frame', {
                 BackgroundColor3 = Color3.new(0, 0, 0);
                 BorderColor3 = Color3.new(0, 0, 0);
-                Size = UDim2.new(1, -4, 0, 20);
+                Size = UDim2.new(1, -4, 0, 22);
                 ZIndex = 5;
             });
 
@@ -1510,8 +1594,8 @@ do
                 Parent = Outer;
             });
 
-            Library:Round(Outer, 5);
-            Library:Round(Inner, 4);
+            Library:Round(Outer, 6);
+            Library:Round(Inner, 5);
 
             local Label = Library:CreateLabel({
                 Size = UDim2.new(1, 0, 1, 0);
@@ -1542,6 +1626,12 @@ do
             Library:OnHighlight(Outer, Outer,
                 { BorderColor3 = 'AccentColor' },
                 { BorderColor3 = 'Black' }
+            );
+
+            -- Soft accent fill on hover, instead of only a 1px border change.
+            Library:OnHighlight(Outer, Inner,
+                { BackgroundColor3 = function() return Library:GetDarkerColor(Library.AccentColor) end },
+                { BackgroundColor3 = 'MainColor' }
             );
 
             return Outer, Inner, Label
@@ -1627,7 +1717,7 @@ do
 
             ProcessButtonParams('SubButton', SubButton, ...)
 
-            self.Outer.Size = UDim2.new(0.5, -2, 0, 20)
+            self.Outer.Size = UDim2.new(0.5, -2, 0, self.Outer.Size.Y.Offset)
 
             SubButton.Outer, SubButton.Inner, SubButton.Label = CreateBaseButton(SubButton)
 
@@ -1905,7 +1995,7 @@ do
         local ToggleOuter = Library:Create('Frame', {
             BackgroundColor3 = Color3.new(0, 0, 0);
             BorderColor3 = Color3.new(0, 0, 0);
-            Size = UDim2.new(0, 13, 0, 13);
+            Size = UDim2.new(0, 30, 0, 16);
             ZIndex = 5;
             Parent = Container;
         });
@@ -1923,8 +2013,19 @@ do
             Parent = ToggleOuter;
         });
 
-        Library:Round(ToggleOuter, 3);
-        Library:Round(ToggleInner, 2);
+        Library:Round(ToggleOuter, 8);
+        Library:Round(ToggleInner, 7);
+
+        local ToggleKnob = Library:Create('Frame', {
+            BackgroundColor3 = Color3.fromRGB(150, 152, 165);
+            BorderSizePixel = 0;
+            Position = UDim2.new(0, 2, 0, 2);
+            Size = UDim2.new(0, 12, 0, 12);
+            ZIndex = 7;
+            Parent = ToggleInner;
+        });
+
+        Library:Round(ToggleKnob, 6);
 
         Library:AddToRegistry(ToggleInner, {
             BackgroundColor3 = 'MainColor';
@@ -1933,7 +2034,7 @@ do
 
         local ToggleLabel = Library:CreateLabel({
             Size = UDim2.new(0, 216, 1, 0);
-            Position = UDim2.new(1, 6, 0, 0);
+            Position = UDim2.new(1, 10, 0, 0);
             TextSize = 14;
             Text = Info.Text;
             TextXAlignment = Enum.TextXAlignment.Left;
@@ -1970,11 +2071,19 @@ do
         end
 
         function Toggle:Display()
-            ToggleInner.BackgroundColor3 = Toggle.Value and Library.AccentColor or Library.MainColor;
-            ToggleInner.BorderColor3 = Toggle.Value and Library.AccentColorDark or Library.OutlineColor;
+            local Enabled = Toggle.Value;
 
-            Library.RegistryMap[ToggleInner].Properties.BackgroundColor3 = Toggle.Value and 'AccentColor' or 'MainColor';
-            Library.RegistryMap[ToggleInner].Properties.BorderColor3 = Toggle.Value and 'AccentColorDark' or 'OutlineColor';
+            ToggleInner.BackgroundColor3 = Enabled and Library.AccentColor or Library.MainColor;
+            ToggleInner.BorderColor3 = Enabled and Library.AccentColorDark or Library.OutlineColor;
+            ToggleKnob.BackgroundColor3 = Enabled and Color3.new(1, 1, 1) or Color3.fromRGB(150, 152, 165);
+
+            Library.RegistryMap[ToggleInner].Properties.BackgroundColor3 = Enabled and 'AccentColor' or 'MainColor';
+            Library.RegistryMap[ToggleInner].Properties.BorderColor3 = Enabled and 'AccentColorDark' or 'OutlineColor';
+
+            -- Slide the knob across instead of just swapping colors.
+            TweenService:Create(ToggleKnob, TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                Position = UDim2.fromOffset(Enabled and 16 or 2, 2),
+            }):Play();
         end;
 
         function Toggle:OnChanged(Func)
@@ -2065,7 +2174,7 @@ do
         local SliderOuter = Library:Create('Frame', {
             BackgroundColor3 = Color3.new(0, 0, 0);
             BorderColor3 = Color3.new(0, 0, 0);
-            Size = UDim2.new(1, -4, 0, 13);
+            Size = UDim2.new(1, -4, 0, 16);
             ZIndex = 5;
             Parent = Container;
         });
@@ -2096,9 +2205,21 @@ do
             Parent = SliderInner;
         });
 
-        Library:Round(SliderOuter, 6);
-        Library:Round(SliderInner, 5);
-        Library:Round(Fill, 5);
+        Library:Round(SliderOuter, 8);
+        Library:Round(SliderInner, 7);
+        Library:Round(Fill, 7);
+
+        local FillGradient = Library:Create('UIGradient', {
+            Color = ColorSequence.new(Library.AccentColor, Library:GetLighterColor(Library.AccentColor));
+            Rotation = 0;
+            Parent = Fill;
+        });
+
+        Library:AddToRegistry(FillGradient, {
+            Color = function()
+                return ColorSequence.new(Library.AccentColor, Library:GetLighterColor(Library.AccentColor));
+            end
+        });
 
         Library:AddToRegistry(Fill, {
             BackgroundColor3 = 'AccentColor';
@@ -2220,6 +2341,18 @@ do
         end);
 
         Slider:Display();
+
+        -- Keep the slider usable at any width (e.g. after switching to the
+        -- sidebar layout), instead of assuming the old fixed track size.
+        SliderInner:GetPropertyChangedSignal('AbsoluteSize'):Connect(function()
+            local Width = math.floor(SliderInner.AbsoluteSize.X);
+
+            if Width > 1 and Width ~= Slider.MaxSize then
+                Slider.MaxSize = Width;
+                Slider:Display();
+            end
+        end);
+
         Groupbox:AddBlank(Info.BlankSize or 6);
         Groupbox:Resize();
 
@@ -2281,7 +2414,7 @@ do
         local DropdownOuter = Library:Create('Frame', {
             BackgroundColor3 = Color3.new(0, 0, 0);
             BorderColor3 = Color3.new(0, 0, 0);
-            Size = UDim2.new(1, -4, 0, 20);
+            Size = UDim2.new(1, -4, 0, 24);
             ZIndex = 5;
             Parent = Container;
         });
@@ -2299,8 +2432,8 @@ do
             Parent = DropdownOuter;
         });
 
-        Library:Round(DropdownOuter, 5);
-        Library:Round(DropdownInner, 4);
+        Library:Round(DropdownOuter, 6);
+        Library:Round(DropdownInner, 5);
 
         Library:AddToRegistry(DropdownInner, {
             BackgroundColor3 = 'MainColor';
@@ -2322,8 +2455,13 @@ do
             Position = UDim2.new(1, -16, 0.5, 0);
             Size = UDim2.new(0, 12, 0, 12);
             Image = 'http://www.roblox.com/asset/?id=6282522798';
+            ImageColor3 = Library.AccentColor;
             ZIndex = 8;
             Parent = DropdownInner;
+        });
+
+        Library:AddToRegistry(DropdownArrow, {
+            ImageColor3 = 'AccentColor';
         });
 
         local ItemList = Library:CreateLabel({
@@ -2361,7 +2499,7 @@ do
         end;
 
         local function RecalculateListSize(YSize)
-            ListOuter.Size = UDim2.fromOffset(DropdownOuter.AbsoluteSize.X, YSize or (MAX_DROPDOWN_ITEMS * 20 + 2))
+            ListOuter.Size = UDim2.fromOffset(DropdownOuter.AbsoluteSize.X, YSize or (MAX_DROPDOWN_ITEMS * 22 + 2))
         end;
 
         RecalculateListPosition();
@@ -2465,13 +2603,14 @@ do
 
                 local Button = Library:Create('Frame', {
                     BackgroundColor3 = Library.MainColor;
-                    BorderColor3 = Library.OutlineColor;
-                    BorderMode = Enum.BorderMode.Middle;
-                    Size = UDim2.new(1, -1, 0, 20);
+                    BorderSizePixel = 0;
+                    Size = UDim2.new(1, -4, 0, 22);
                     ZIndex = 23;
                     Active = true,
                     Parent = Scrolling;
                 });
+
+                Library:Round(Button, 4);
 
                 Library:AddToRegistry(Button, {
                     BackgroundColor3 = 'MainColor';
@@ -2490,8 +2629,8 @@ do
                 });
 
                 Library:OnHighlight(Button, Button,
-                    { BorderColor3 = 'AccentColor', ZIndex = 24 },
-                    { BorderColor3 = 'OutlineColor', ZIndex = 23 }
+                    { BackgroundColor3 = function() return Library:GetDarkerColor(Library.AccentColor) end, ZIndex = 24 },
+                    { BackgroundColor3 = 'MainColor', ZIndex = 23 }
                 );
 
                 local Selected;
@@ -2558,9 +2697,9 @@ do
                 Buttons[Button] = Table;
             end;
 
-            Scrolling.CanvasSize = UDim2.fromOffset(0, (Count * 20) + 1);
+            Scrolling.CanvasSize = UDim2.fromOffset(0, (Count * 22) + 1);
 
-            local Y = math.clamp(Count * 20, 0, MAX_DROPDOWN_ITEMS * 20) + 1;
+            local Y = math.clamp(Count * 22, 0, MAX_DROPDOWN_ITEMS * 22) + 1;
             RecalculateListSize(Y);
         end;
 
@@ -2790,7 +2929,7 @@ do
         Parent = ScreenGui;
     });
 
-    Library:Round(WatermarkOuter, 6);
+    Library:Round(WatermarkOuter, 8);
 
     local WatermarkInner = Library:Create('Frame', {
         BackgroundColor3 = Library.MainColor;
@@ -2861,7 +3000,7 @@ do
         Parent = ScreenGui;
     });
 
-    Library:Round(KeybindOuter, 6);
+    Library:Round(KeybindOuter, 8);
 
     local KeybindInner = Library:Create('Frame', {
         BackgroundColor3 = Library.MainColor;
@@ -2960,8 +3099,8 @@ function Library:Notify(Text, Time)
         Parent = NotifyOuter;
     });
 
-    Library:Round(NotifyOuter, 6);
-    Library:Round(NotifyInner, 5);
+    Library:Round(NotifyOuter, 8);
+    Library:Round(NotifyInner, 7);
 
     Library:AddToRegistry(NotifyInner, {
         BackgroundColor3 = 'MainColor';
@@ -3058,6 +3197,7 @@ function Library:CreateWindow(...)
 
     local Window = {
         Tabs = {};
+        Layout = 'Top';
     };
 
     local Outer = Library:Create('Frame', {
@@ -3071,7 +3211,7 @@ function Library:CreateWindow(...)
         Parent = ScreenGui;
     });
 
-    Library:Round(Outer, 10);
+    Library:Round(Outer, 12);
 
     Library:MakeDraggable(Outer, 25);
 
@@ -3085,24 +3225,92 @@ function Library:CreateWindow(...)
         Parent = Outer;
     });
 
-    Library:Round(Inner, 9);
-    Library:AddGlow(Inner, 0.4, 1);
+    Library:Round(Inner, 11);
+    Library:AddGlow(Inner, 0.5, 2);
 
     Library:AddToRegistry(Inner, {
         BackgroundColor3 = 'MainColor';
         BorderColor3 = 'OutlineColor';
     });
 
+    local HeaderIcon = Library:Create('Frame', {
+        BackgroundColor3 = Library.AccentColor;
+        BorderSizePixel = 0;
+        Position = UDim2.new(0, 12, 0, 6);
+        Size = UDim2.new(0, 4, 0, 13);
+        ZIndex = 2;
+        Parent = Inner;
+    });
+
+    Library:Round(HeaderIcon, 2);
+    Library:AddToRegistry(HeaderIcon, { BackgroundColor3 = 'AccentColor' });
+
     local WindowLabel = Library:CreateLabel({
-        Position = UDim2.new(0, 10, 0, 0);
-        Size = UDim2.new(0, 0, 0, 25);
+        Position = UDim2.new(0, 24, 0, 0);
+        Size = UDim2.new(1, -60, 0, 25);
         Font = Library.TitleFont;
         TextSize = 15;
         Text = Config.Title or '';
+        TextTruncate = Enum.TextTruncate.AtEnd;
         TextXAlignment = Enum.TextXAlignment.Left;
         ZIndex = 1;
         Parent = Inner;
     });
+
+    table.insert(Library.TitleInstances, WindowLabel);
+
+    local HeaderLine = Library:Create('Frame', {
+        BackgroundColor3 = Library.OutlineColor;
+        BorderSizePixel = 0;
+        Position = UDim2.new(0, 12, 0, 24);
+        Size = UDim2.new(1, -24, 0, 1);
+        ZIndex = 1;
+        Parent = Inner;
+    });
+
+    Library:AddToRegistry(HeaderLine, { BackgroundColor3 = 'OutlineColor' });
+
+    local CloseButton = Library:Create('Frame', {
+        BackgroundColor3 = Library.MainColor;
+        BorderColor3 = Library.OutlineColor;
+        BorderMode = Enum.BorderMode.Inset;
+        Position = UDim2.new(1, -30, 0, 4);
+        Size = UDim2.new(0, 18, 0, 18);
+        ZIndex = 3;
+        Parent = Inner;
+    });
+
+    Library:Round(CloseButton, 9);
+    Library:AddToRegistry(CloseButton, {
+        BackgroundColor3 = 'MainColor';
+        BorderColor3 = 'OutlineColor';
+    });
+
+    local CloseLabel = Library:CreateLabel({
+        Size = UDim2.new(1, 0, 1, 0);
+        Font = Library.TitleFont;
+        TextSize = 13;
+        Text = '×';
+        ZIndex = 4;
+        Parent = CloseButton;
+    });
+
+    table.insert(Library.TitleInstances, CloseLabel);
+
+    Library:OnHighlight(CloseButton, CloseButton,
+        { BorderColor3 = 'AccentColor', BackgroundColor3 = function() return Library:GetDarkerColor(Library.AccentColor) end },
+        { BorderColor3 = 'OutlineColor', BackgroundColor3 = 'MainColor' }
+    );
+
+    CloseButton.InputBegan:Connect(function(Input)
+        if Input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+            return;
+        end
+
+        if Library.Toggle then
+            task.spawn(Library.Toggle);
+        end
+    end);
 
     local MainSectionOuter = Library:Create('Frame', {
         BackgroundColor3 = Library.BackgroundColor;
@@ -3113,7 +3321,7 @@ function Library:CreateWindow(...)
         Parent = Inner;
     });
 
-    Library:Round(MainSectionOuter, 8);
+    Library:Round(MainSectionOuter, 9);
 
     Library:AddToRegistry(MainSectionOuter, {
         BackgroundColor3 = 'BackgroundColor';
@@ -3130,7 +3338,7 @@ function Library:CreateWindow(...)
         Parent = MainSectionOuter;
     });
 
-    Library:Round(MainSectionInner, 7);
+    Library:Round(MainSectionInner, 8);
 
     Library:AddToRegistry(MainSectionInner, {
         BackgroundColor3 = 'BackgroundColor';
@@ -3160,7 +3368,7 @@ function Library:CreateWindow(...)
         Parent = MainSectionInner;
     });
 
-    Library:Round(TabContainer, 6);
+    Library:Round(TabContainer, 8);
     
 
     Library:AddToRegistry(TabContainer, {
@@ -3168,9 +3376,114 @@ function Library:CreateWindow(...)
         BorderColor3 = 'OutlineColor';
     });
 
+    -- Sidebar container, hidden until Window:SetLayout('Side') is used.
+    local SideArea = Library:Create('ScrollingFrame', {
+        BackgroundColor3 = Library.BackgroundColor;
+        BorderColor3 = Library.OutlineColor;
+        BorderMode = Enum.BorderMode.Inset;
+        BorderSizePixel = 0;
+        Position = UDim2.new(0, 8, 0, 8);
+        Size = UDim2.new(0, 122, 1, -16);
+        CanvasSize = UDim2.new(0, 0, 0, 0);
+        ScrollBarThickness = 2;
+        ScrollBarImageColor3 = Library.AccentColor;
+        Visible = false;
+        ZIndex = 1;
+        Parent = MainSectionInner;
+    });
+
+    Library:Round(SideArea, 8);
+    Library:AddToRegistry(SideArea, {
+        BackgroundColor3 = 'BackgroundColor';
+        BorderColor3 = 'OutlineColor';
+        ScrollBarImageColor3 = 'AccentColor';
+    });
+
+    local SideLayout = Library:Create('UIListLayout', {
+        Padding = UDim.new(0, 6);
+        FillDirection = Enum.FillDirection.Vertical;
+        SortOrder = Enum.SortOrder.LayoutOrder;
+        Parent = SideArea;
+    });
+
+    Library:Create('UIPadding', {
+        PaddingTop = UDim.new(0, 8);
+        PaddingLeft = UDim.new(0, 6);
+        PaddingRight = UDim.new(0, 6);
+        PaddingBottom = UDim.new(0, 8);
+        Parent = SideArea;
+    });
+
+    SideLayout:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(function()
+        SideArea.CanvasSize = UDim2.fromOffset(0, SideLayout.AbsoluteContentSize.Y + 16);
+    end);
+
+    Window.TabArea = TabArea;
+    Window.TabContainer = TabContainer;
+    Window.SideArea = SideArea;
+
     function Window:SetWindowTitle(Title)
         WindowLabel.Text = Title;
     end;
+
+    -- Recomputes every chip width for the current title font.
+    function Window:RefreshTabs()
+        for _, Tab in next, Window.Tabs do
+            if Tab.Button then
+                local Width = Library:GetTextBounds(Tab.Name, Library.TitleFont, 14);
+                Tab.ChipSize = UDim2.new(0, Width + 20, 1, 0);
+
+                if Window.Layout ~= 'Side' then
+                    Tab.Button.Size = Tab.ChipSize;
+                end
+            end
+        end
+    end
+
+    -- Swaps between the horizontal chip bar and a vertical sidebar.
+    -- Mode is 'Top' (default) or 'Side'.
+    function Window:SetLayout(Mode)
+        local IsSide = Mode == 'Side';
+
+        Window.Layout = IsSide and 'Side' or 'Top';
+
+        TabArea.Visible = not IsSide;
+        SideArea.Visible = IsSide;
+
+        if IsSide then
+            TabContainer.Position = UDim2.new(0, 138, 0, 8);
+            TabContainer.Size = UDim2.new(1, -146, 1, -16);
+        else
+            TabContainer.Position = UDim2.new(0, 8, 0, 30);
+            TabContainer.Size = UDim2.new(1, -16, 1, -38);
+        end
+
+        for _, Tab in next, Window.Tabs do
+            local Button = Tab.Button;
+            local Label = Tab.Label;
+            local Blocker = Tab.Blocker;
+
+            if Button and Label and Blocker then
+                if IsSide then
+                    Button.Parent = SideArea;
+                    Button.Size = UDim2.new(1, 0, 0, 30);
+                    Label.Position = UDim2.new(0, 12, 0, 0);
+                    Label.Size = UDim2.new(1, -20, 1, 0);
+                    Label.TextXAlignment = Enum.TextXAlignment.Left;
+                    Blocker.Position = UDim2.new(0, 0, 0, 6);
+                    Blocker.Size = UDim2.new(0, 3, 1, -12);
+                else
+                    Button.Parent = TabArea;
+                    Button.Size = Tab.ChipSize or UDim2.new(0, 140, 1, 0);
+                    Label.Position = UDim2.new(0, 0, 0, 0);
+                    Label.Size = UDim2.new(1, 0, 1, -1);
+                    Label.TextXAlignment = Enum.TextXAlignment.Center;
+                    Blocker.Position = UDim2.new(0, 7, 1, -4);
+                    Blocker.Size = UDim2.new(1, -14, 0, 2);
+                end
+            end
+        end
+    end
 
     function Window:AddTab(Name)
         local Tab = {
@@ -3178,17 +3491,17 @@ function Library:CreateWindow(...)
             Tabboxes = {};
         };
 
-        local TabButtonWidth = Library:GetTextBounds(Name, Library.Font, 16);
+        local TabButtonWidth = Library:GetTextBounds(Name, Library.TitleFont, 14);
 
         local TabButton = Library:Create('Frame', {
             BackgroundColor3 = Library.BackgroundColor;
             BorderColor3 = Library.OutlineColor;
-            Size = UDim2.new(0, TabButtonWidth + 8 + 4, 1, 0);
+            Size = UDim2.new(0, TabButtonWidth + 20, 1, 0);
             ZIndex = 1;
             Parent = TabArea;
         });
 
-        Library:Round(TabButton, 6);
+        Library:Round(TabButton, 7);
 
         Library:AddToRegistry(TabButton, {
             BackgroundColor3 = 'BackgroundColor';
@@ -3198,23 +3511,30 @@ function Library:CreateWindow(...)
         local TabButtonLabel = Library:CreateLabel({
             Position = UDim2.new(0, 0, 0, 0);
             Size = UDim2.new(1, 0, 1, -1);
+            Font = Library.TitleFont;
+            TextSize = 14;
             Text = Name;
             ZIndex = 1;
             Parent = TabButton;
         });
 
+        table.insert(Library.TitleInstances, TabButtonLabel);
+
+        -- Small accent underline that marks the active tab.
         local Blocker = Library:Create('Frame', {
-            BackgroundColor3 = Library.MainColor;
+            BackgroundColor3 = Library.AccentColor;
             BorderSizePixel = 0;
-            Position = UDim2.new(0, 0, 1, 0);
-            Size = UDim2.new(1, 0, 0, 1);
+            Position = UDim2.new(0, 7, 1, -4);
+            Size = UDim2.new(1, -14, 0, 2);
             BackgroundTransparency = 1;
             ZIndex = 3;
             Parent = TabButton;
         });
 
+        Library:Round(Blocker, 1);
+
         Library:AddToRegistry(Blocker, {
-            BackgroundColor3 = 'MainColor';
+            BackgroundColor3 = 'AccentColor';
         });
 
         local TabFrame = Library:Create('Frame', {
@@ -3322,7 +3642,7 @@ function Library:CreateWindow(...)
                 Parent = Info.Side == 1 and LeftSide or RightSide;
             });
 
-            Library:Round(BoxOuter, 8);
+            Library:Round(BoxOuter, 10);
 
             Library:AddToRegistry(BoxOuter, {
                 BackgroundColor3 = 'BackgroundColor';
@@ -3339,7 +3659,7 @@ function Library:CreateWindow(...)
                 Parent = BoxOuter;
             });
 
-            Library:Round(BoxInner, 7);
+            Library:Round(BoxInner, 9);
 
             Library:AddToRegistry(BoxInner, {
                 BackgroundColor3 = 'BackgroundColor';
@@ -3348,9 +3668,23 @@ function Library:CreateWindow(...)
             local Highlight = Library:Create('Frame', {
                 BackgroundColor3 = Library.AccentColor;
                 BorderSizePixel = 0;
-                Size = UDim2.new(1, 0, 0, 2);
+                Size = UDim2.new(1, 0, 0, 3);
                 ZIndex = 5;
                 Parent = BoxInner;
+            });
+
+            Library:Round(Highlight, 2);
+
+            local HighlightGradient = Library:Create('UIGradient', {
+                Color = ColorSequence.new(Library.AccentColor, Library:GetDarkerColor(Library.AccentColor));
+                Rotation = 0;
+                Parent = Highlight;
+            });
+
+            Library:AddToRegistry(HighlightGradient, {
+                Color = function()
+                    return ColorSequence.new(Library.AccentColor, Library:GetDarkerColor(Library.AccentColor));
+                end
             });
 
             Library:AddToRegistry(Highlight, {
@@ -3359,7 +3693,7 @@ function Library:CreateWindow(...)
 
             local GroupboxLabel = Library:CreateLabel({
                 Size = UDim2.new(1, 0, 0, 18);
-                Position = UDim2.new(0, 4, 0, 2);
+                Position = UDim2.new(0, 4, 0, 4);
                 Font = Library.TitleFont;
                 TextSize = 15;
                 Text = Info.Name;
@@ -3367,6 +3701,8 @@ function Library:CreateWindow(...)
                 ZIndex = 5;
                 Parent = BoxInner;
             });
+
+            table.insert(Library.TitleInstances, GroupboxLabel);
 
             local Container = Library:Create('Frame', {
                 BackgroundTransparency = 1;
@@ -3427,7 +3763,7 @@ function Library:CreateWindow(...)
                 Parent = Info.Side == 1 and LeftSide or RightSide;
             });
 
-            Library:Round(BoxOuter, 8);
+            Library:Round(BoxOuter, 10);
 
             Library:AddToRegistry(BoxOuter, {
                 BackgroundColor3 = 'BackgroundColor';
@@ -3444,7 +3780,7 @@ function Library:CreateWindow(...)
                 Parent = BoxOuter;
             });
 
-            Library:Round(BoxInner, 7);
+            Library:Round(BoxInner, 9);
 
             Library:AddToRegistry(BoxInner, {
                 BackgroundColor3 = 'BackgroundColor';
@@ -3623,6 +3959,12 @@ function Library:CreateWindow(...)
                 Tab:ShowTab();
             end;
         end);
+
+        Tab.Name = Name;
+        Tab.Button = TabButton;
+        Tab.Label = TabButtonLabel;
+        Tab.Blocker = Blocker;
+        Tab.ChipSize = UDim2.new(0, TabButtonWidth + 20, 1, 0);
 
         -- This was the first tab added, so we show it by default.
         if #TabContainer:GetChildren() == 1 then
